@@ -133,6 +133,86 @@ make("UIPadding", {
 }, content)
 
 local pages = {}
+
+-- Grafik lokal: simpan nilai awal agar dapat dikembalikan.
+local graphicsLevel = 0
+local graphicsOriginal = {}
+
+local function saveAndSet(object, property, value)
+    local ok, oldValue = pcall(function() return object[property] end)
+    if not ok then return end
+    graphicsOriginal[object] = graphicsOriginal[object] or {}
+    if graphicsOriginal[object][property] == nil then
+        graphicsOriginal[object][property] = oldValue
+    end
+    pcall(function() object[property] = value end)
+end
+
+local function restoreGraphics()
+    for object, properties in pairs(graphicsOriginal) do
+        if object and object.Parent then
+            for property, oldValue in pairs(properties) do
+                pcall(function() object[property] = oldValue end)
+            end
+        end
+    end
+    graphicsOriginal = {}
+    graphicsLevel = 0
+end
+
+local function applyGraphicsLevel(level)
+    level = math.clamp(math.floor(level), 1, 5)
+    restoreGraphics()
+    graphicsLevel = level
+    local lighting = game:GetService("Lighting")
+
+    -- Level 1: matikan efek pascapemrosesan.
+    for _, effect in ipairs(lighting:GetChildren()) do
+        if effect:IsA("PostEffect") then
+            saveAndSet(effect, "Enabled", false)
+        end
+    end
+
+    -- Level 2: bayangan dan dekorasi terrain.
+    if level >= 2 then
+        saveAndSet(lighting, "GlobalShadows", false)
+        local terrain = workspace:FindFirstChildOfClass("Terrain")
+        if terrain then saveAndSet(terrain, "Decoration", false) end
+    end
+
+    -- Level 3: material sederhana dan tanpa pantulan.
+    if level >= 3 then
+        for _, object in ipairs(workspace:GetDescendants()) do
+            if object:IsA("BasePart") then
+                saveAndSet(object, "Material", Enum.Material.SmoothPlastic)
+                saveAndSet(object, "Reflectance", 0)
+                saveAndSet(object, "CastShadow", false)
+            end
+        end
+    end
+
+    -- Level 4: hentikan partikel dan efek visual.
+    if level >= 4 then
+        for _, object in ipairs(workspace:GetDescendants()) do
+            if object:IsA("ParticleEmitter") or object:IsA("Trail")
+                or object:IsA("Beam") or object:IsA("Fire")
+                or object:IsA("Smoke") or object:IsA("Sparkles") then
+                saveAndSet(object, "Enabled", false)
+            end
+        end
+    end
+
+    -- Level 5: sembunyikan decal/tekstur dan sederhanakan mesh.
+    if level >= 5 then
+        for _, object in ipairs(workspace:GetDescendants()) do
+            if object:IsA("Decal") or object:IsA("Texture") then
+                saveAndSet(object, "Transparency", 1)
+            elseif object:IsA("MeshPart") then
+                saveAndSet(object, "RenderFidelity", Enum.RenderFidelity.Performance)
+            end
+        end
+    end
+end
 local function clearContent()
     for _, child in ipairs(content:GetChildren()) do
         if child:IsA("GuiObject") and not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
@@ -211,15 +291,32 @@ local function showPage(name)
             screen.Position = UDim2.fromScale(0.5, 0.5)
         end)
     elseif name == "GRAFIK" then
-        heading("GRAFIK")
-        info("Preset berikut hanya mengubah efek visual lokal UI ini. Tidak mengubah tekstur atau performa server Fisch.")
-        actionButton("Mode sederhana UI", function()
-            bg.BackgroundTransparency = 0.25
-            title.TextTransparency = 0
+        heading("GRAFIK • POTATO MODE")
+        info("Semakin tinggi level, semakin sederhana tampilan visual lokal.")
+        info("Level aktif: " .. (graphicsLevel == 0 and "NORMAL" or tostring(graphicsLevel) .. "/5"))
+        actionButton("LEVEL 1 • LOW", function()
+            applyGraphicsLevel(1)
+            showPage("GRAFIK")
         end)
-        actionButton("Mode normal UI", function()
-            bg.BackgroundTransparency = 0
-            title.TextTransparency = 0
+        actionButton("LEVEL 2 • LOWER", function()
+            applyGraphicsLevel(2)
+            showPage("GRAFIK")
+        end)
+        actionButton("LEVEL 3 • POTATO", function()
+            applyGraphicsLevel(3)
+            showPage("GRAFIK")
+        end)
+        actionButton("LEVEL 4 • VERY POTATO", function()
+            applyGraphicsLevel(4)
+            showPage("GRAFIK")
+        end)
+        actionButton("LEVEL 5 • MAX POTATO", function()
+            applyGraphicsLevel(5)
+            showPage("GRAFIK")
+        end)
+        actionButton("RESET • KEMBALIKAN GRAFIK", function()
+            restoreGraphics()
+            showPage("GRAFIK")
         end)
     elseif name == "PROFIL" then
         heading("PROFIL")
